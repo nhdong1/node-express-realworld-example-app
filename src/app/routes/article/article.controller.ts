@@ -10,6 +10,7 @@ import {
   getArticles,
   getCommentsByArticle,
   getFeed,
+  getTopArticles,
   unfavoriteArticle,
   updateArticle,
 } from './article.service';
@@ -58,6 +59,22 @@ router.get(
     }
   },
 );
+
+/**
+ * Get top favorited articles (max 10, limit/offset ignored)
+ * Must be declared before /articles/:slug
+ * @auth optional
+ * @route {GET} /articles/top
+ * @returns articles list of articles, articlesCount number of returned articles
+ */
+router.get('/articles/top', auth.optional, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const result = await getTopArticles(req.auth?.user?.id);
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
 
 /**
  * Create article

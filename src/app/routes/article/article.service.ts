@@ -1,4 +1,5 @@
 import slugify from 'slugify';
+import { Prisma } from '@prisma/client';
 import prisma from '../../../prisma/prisma-client';
 import HttpException from '../../models/http-exception.model';
 import profileMapper from '../profile/profile.utils';
@@ -156,6 +157,71 @@ export const getFeed = async (offset: number, limit: number, id: number) => {
   return {
     articles: articles.map((article: any) => articleMapper(article, id)),
     articlesCount,
+  };
+};
+
+const TOP_ARTICLES_LIMIT = 10;
+
+/**
+ * Top favorited articles (max 10), ordered by number of favorites desc,
+ * then createdAt desc, then id desc. Only articles with at least one favorite,
+ * written by a demo author or by the current user (RULE-04).
+ * limit/offset are intentionally not supported.
+ */
+export const getTopArticles = async (id?: number) => {
+  const orAuthorQuery: Prisma.UserWhereInput[] = [
+    {
+      demo: {
+        equals: true,
+      },
+    },
+  ];
+
+  if (id) {
+    orAuthorQuery.push({
+      id: {
+        equals: id,
+      },
+    });
+  }
+
+  const articles = await prisma.article.findMany({
+    where: {
+      author: {
+        OR: orAuthorQuery,
+      },
+      favoritedBy: {
+        some: {},
+      },
+    },
+    orderBy: [{ favoritedBy: { _count: 'desc' } }, { createdAt: 'desc' }, { id: 'desc' }],
+    take: TOP_ARTICLES_LIMIT,
+    include: {
+      tagList: {
+        select: {
+          name: true,
+        },
+      },
+      author: {
+        select: {
+          username: true,
+          bio: true,
+          image: true,
+          followedBy: true,
+        },
+      },
+      favoritedBy: true,
+      _count: {
+        select: {
+          favoritedBy: true,
+        },
+      },
+    },
+  });
+
+  return {
+    articles: articles.map((article) => articleMapper(article, id)),
+    articlesCount: articles.length,
   };
 };
 
